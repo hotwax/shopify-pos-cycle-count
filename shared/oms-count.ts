@@ -89,6 +89,8 @@ async function context(identity: CountIdentity, oms: OmsConnection) {
     facilityId,
     facilityName: text(facility.facilityName),
     timeZone:text(facility.facilityTimeZone),
+    partyId: text(profile.partyId),
+    canLogAdjustment: capabilities.canLogAdjustment,
     username: text(profile.username),
     userId: text(profile.userId),
     userName: text(profile.userFullName || profile.username),
@@ -260,8 +262,28 @@ export async function handleCount(
   oms: OmsConnection,
   cache?: ContextCache,
 ) {
-  const ctx = await countContext(identity, oms, cache);
   const action = text(payload.action);
+  const ctx = await countContext(identity, oms, action === "logAdjustment" ? undefined : cache);
+  if (action === "adjustmentReasons" || action === "logAdjustment") {
+    if (!ctx.canLogAdjustment) throw new OmsLookupError("Your OMS account cannot log inventory adjustments.", 403);
+    const reasons = rows(await oms.get("/rest/s1/admin/enums?enumTypeId=IID_REASON&pageNoLimit=true"))
+      .map(reason => ({id: text(reason.enumId), label: text(reason.description || reason.enumId)}));
+    if (action === "adjustmentReasons") return {reasons, facilityName: ctx.facilityName};
+    const {quantity} = payload;
+    const productId = text(payload.productId), reasonEnumId = text(payload.reasonEnumId);
+    if (typeof quantity !== "number" || !Number.isSafeInteger(quantity) || quantity === 0)
+      throw new OmsLookupError("Enter a whole number of units to add or remove.", 400);
+    if (!reasons.some(reason => reason.id === reasonEnumId)) throw new OmsLookupError("Choose a current adjustment reason.", 400);
+    if (!ctx.partyId) throw new OmsLookupError("Your OMS account has no associate party for this adjustment.", 403);
+    validId(productId);
+    await countableProducts([productId], ctx.preferences, oms);
+    requireCountConnection(identity.shop);
+    await oms.mutate("/rest/s1/inventory-cycle-count/recordVariance", {
+      partyId: ctx.partyId,
+      varianceList: [{facilityId: ctx.facilityId, productId, quantity, reasonEnumId, comments: "Variance Logged from Cycle Count POS"}],
+    });
+    return {recorded: true};
+  }
   const sessionId = text(payload.sessionId);
   if (['leaseClaim','leaseRenew','leaseRelease','leaseForceRelease'].includes(action)) {
     const {session,work} = await ownedCount(sessionId,ctx,oms,true);

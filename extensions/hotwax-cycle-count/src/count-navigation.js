@@ -1,6 +1,7 @@
 export const COUNT_SUMMARY = 'CycleCountSummary';
 export const COUNT_SESSION = 'CycleCountSession';
 export const COUNT_SAVED = 'CycleCountSaved';
+export const COUNT_ADJUSTMENT = 'CycleCountAdjustment';
 export const COUNT_CREATE = 'CycleCountCreate';
 /** Screens a count summary can push onto the POS navigation stack. */
 export const COUNT_VIEWS = ['products', 'product', 'contribution', 'zero', 'extras'];
@@ -24,9 +25,10 @@ function contributionSnapshot(value) {
 
 export function readCountPage(url, state, owner) {
   const screen = url?.split(/[?#]/)[0].split('/').pop();
-  if (![COUNT_SUMMARY, COUNT_SESSION, COUNT_SAVED, COUNT_CREATE].includes(screen)) return {kind: 'home'};
+  if (![COUNT_SUMMARY, COUNT_SESSION, COUNT_SAVED, COUNT_CREATE, COUNT_ADJUSTMENT].includes(screen)) return {kind: 'home'};
   if (state?.owner !== owner) return null;
   if (screen === COUNT_SAVED) return {kind: 'saved'};
+  if (screen === COUNT_ADJUSTMENT) return {kind: 'adjustment'};
   if (screen === COUNT_CREATE) return {kind: 'new'};
   const variantId = Number.isSafeInteger(state.variantId) && state.variantId > 0 ? state.variantId : undefined;
   if (screen === COUNT_SUMMARY) {
