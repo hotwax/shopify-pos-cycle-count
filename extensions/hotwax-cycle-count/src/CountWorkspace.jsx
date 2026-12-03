@@ -7,6 +7,7 @@ import {controlFor} from './count-control';
 import {IdentityMap} from './count-identity';
 import {bindCountRequest,currentCountOwner,currentAuditContext,countStatus,countTypeName,workStatus,subscribeScans,omsScope,createMemberSearch,AREAS} from './count-api';
 import {CountFlow} from './CountFlow.jsx';
+import {LogAdjustment} from './LogAdjustment.jsx';
 import {CreateCount} from './CreateCount.jsx';
 import {CatalogPicker} from './CatalogPicker.jsx';
 import {ProductList,CompactPager} from './ProductList.jsx';
@@ -18,7 +19,7 @@ import {ScanFeedback} from './ScanFeedback.jsx';
 import {pruneLocalSessions,removeLocalSession,localCopyRemovable} from './count-cleanup';
 import {recoverSubmission,sessionSubmitted} from './count-submission';
 import {CountListIndex} from './count-list';
-import {COUNT_SESSION,COUNT_SUMMARY,COUNT_SAVED,COUNT_CREATE} from './count-navigation';
+import {COUNT_SESSION,COUNT_SUMMARY,COUNT_SAVED,COUNT_CREATE,COUNT_ADJUSTMENT} from './count-navigation';
 import {CountQuantityEdits} from './count-quantity-edits';
 import {abortable,assertNotAborted,REQUEST_TIMEOUT} from '../../../shared/abortable';
 
@@ -30,7 +31,7 @@ const dynamicTabs=[['all','Products'],['scans','Scans']];
 // Every page is its own screen on the POS navigation stack (native Back), or a POS sheet.
 // Only the session screen's own states (opening, counting, a camera confirmation) change in place.
 const ROUTES={
-  opening:{title:'Opening session'},home:{title:'Cycle count'},new:{title:'Create count'},saved:{title:'Saved sessions'},
+  opening:{title:'Opening session'},home:{title:'Cycle count'},new:{title:'Create count'},adjustment:{title:'Log adjustment'},saved:{title:'Saved sessions'},
   editSession:{title:'Edit session'},discard:{title:'Discard session'},forceRelease:{title:'Take over session'},
   troubleshoot:{title:'Troubleshooting'},issue:{title:'Check this scan'},cameraConfirm:{title:'Confirm quantity'},
   context:{title:'Count this product'},submitted:{title:'Session submitted'},
@@ -407,7 +408,7 @@ export function CountWorkspace({owner,page,entryKey,setHeader}) {
       foreground.current.catch(()=>{});
     }
     (async()=>{
-      if(page.kind==='work')return;
+      if(page.kind==='work'||page.kind==='adjustment')return;
       const variantId=page.variantId||shopify.product?.variantId;
       if(variantId&&!page.tool)try{const selected=await request('contextProduct',{variantId});if(own()){context.current=selected;setContextProduct(selected);}}catch(failure){if(own())setError(message(failure));}
       if(!own())return;
@@ -527,6 +528,7 @@ export function CountWorkspace({owner,page,entryKey,setHeader}) {
   const saveText=syncError?'Save needs attention':saving?'Saving…':stats?.dirty?`${amount(stats.dirty,'product')} waiting to save`:stats?.pending?'Finding products…':'All changes saved';
   const syncText=!count?.editable?'Saved in HotWax':saving?'Syncing with HotWax…':stats?.pending?`${stats.pending} scans to check · other products can still be counted`:stats?.dirty?`${stats.dirty} products saved on this device · sync pending`:lastSynced?'All quantities synced with HotWax':'Scans are saved on this device, then synced automatically';
   const canTakeOver=count?.editable&&!lease?.owned&&lease?.fromDate&&(count.canRelease||lease.operator===count.currentOperator);
+  if(route==='adjustment')return <LogAdjustment request={request} back={returnToParent}/>;
   if(route==='new')return <CreateCount request={request} storage={storage} owner={owner} timeZone={history?.timeZone} back={returnToParent} onCreated={async(result,startNow)=>{
     // The new count or session opens above this screen; this screen closes when that one does.
     popOnReturn.current=true;
@@ -578,7 +580,10 @@ export function CountWorkspace({owner,page,entryKey,setHeader}) {
       {route==='home'&&<>
         {contextProduct&&<s-banner tone="info" heading={`Count ${contextProduct.sku||contextProduct.title}`}>Choose a session or start a count. Product identity has been confirmed in HotWax.</s-banner>}
         {resume&&<s-section heading="Continue your count"><s-stack direction="block" gap="base"><s-text>{resume.name}</s-text><s-button variant="primary" disabled={busy} onClick={()=>open(resume.sessionId,resume.name)}>Resume counting</s-button></s-stack></s-section>}
-        {history?.canCreate&&<s-stack direction="inline"><s-button variant={resume?'secondary':'primary'} disabled={busy} onClick={()=>openPage(COUNT_CREATE,{})}>Create count</s-button></s-stack>}
+        <s-stack direction="inline" gap="base">
+          {history?.canCreate&&<s-button variant={resume?'secondary':'primary'} disabled={busy} onClick={()=>openPage(COUNT_CREATE,{})}>Create count</s-button>}
+          {history?.canLogAdjustment&&<s-button disabled={busy||!connected} onClick={()=>openPage(COUNT_ADJUSTMENT,{})}>Log adjustment</s-button>}
+        </s-stack>
         <s-section heading="Store counts"><s-stack direction="block" gap="base">
           <s-tabs value={group} disabled={busy} onChange={e=>{const next=e.currentTarget.value;setGroup(next);run(()=>refresh(0,next));}}><s-tab-list><s-tab controls="active">Active</s-tab><s-tab controls="submitted">Approval</s-tab><s-tab controls="history">History</s-tab></s-tab-list><s-tab-panel id="active"/><s-tab-panel id="submitted"/><s-tab-panel id="history"/></s-tabs>
           <DividedRows>{history?.counts.map(item=><ActionRow key={item.workEffortId} title={item.name} detail={`${countTypeName(item.type)} · ${amount(item.sessions,'session')}${item.mySessions?` · ${item.mySessions} yours`:''}`} meta={workStatus(item.statusId)} disabled={busy} onClick={()=>openPage(COUNT_SUMMARY,{workEffortId:item.workEffortId})}/>)}</DividedRows>

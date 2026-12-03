@@ -13,6 +13,7 @@ test("ordinary counters do not inherit inventory visibility", () => {
     {
       canAccess: true,
       canCreate: true,
+      canLogAdjustment: false,
       canSubmit: false,
       canDiscard: false,
       canPrestart: false,
@@ -30,6 +31,7 @@ test("store counters can create while QOH and preview stay permissioned", () => 
   assert.deepEqual(countCapabilities(["INVCOUNT_APP_VIEW"]), {
     canAccess: true,
     canCreate: true,
+    canLogAdjustment: false,
     canSubmit: false,
     canDiscard: false,
     canPrestart: false,
@@ -40,6 +42,7 @@ test("store counters can create while QOH and preview stay permissioned", () => 
   assert.deepEqual(countCapabilities(["INV_CNT_VIEW_QOH"]), {
     canAccess: false,
     canCreate: false,
+    canLogAdjustment: false,
     canSubmit: false,
     canDiscard: false,
     canPrestart: false,
@@ -53,6 +56,7 @@ test("count admins have access to count and inventory visibility", () => {
     assert.deepEqual(countCapabilities([permission]), {
       canAccess: true,
       canCreate: true,
+      canLogAdjustment: true,
       canSubmit: true,
       canDiscard: true,
       canPrestart: true,
@@ -84,4 +88,11 @@ test('discarding an entire count is reserved for count admins', () => {
   assert.equal(countCapabilities(["INV_COUNT_ADMIN"]).canDiscard, true);
   assert.equal(countCapabilities(["COMMON_ADMIN"]).canDiscard, true);
   assert.equal(countCapabilities(["INVCOUNT_APP_VIEW", "INV_COUNT_SUBMIT"]).canDiscard, false);
+});
+
+test("variance logging accepts the Ionic variance role independently of submit or inventory visibility", () => {
+  const staff = countCapabilities(["INVCOUNT_APP_VIEW", "INV_COUNT_VAR_LOG"]);
+  assert.equal(staff.canLogAdjustment, true);
+  assert.equal(staff.canViewOnHand, false);
+  assert.equal(countCapabilities(["INVCOUNT_APP_VIEW", "INV_COUNT_SUBMIT"]).canLogAdjustment, false);
 });

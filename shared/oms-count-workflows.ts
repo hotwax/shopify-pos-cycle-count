@@ -176,7 +176,7 @@ export async function handleWorkflow(identity: CountIdentity, payload: OmsRow, c
     const type = text(payload.type);
     if (type && !COUNT_TYPES.includes(type)) throw new OmsLookupError('Invalid count type.',400);
     const result=await oms.get(`${BASE}/workEfforts?${new URLSearchParams({facilityId:ctx.facilityId,statusId,pageIndex:String(pageIndex),pageSize:'20',orderByField:'-createdDate',keyword:text(payload.search).trim().slice(0,100),...(type?{countType:type}:{})})}`);
-    return {facilityName:ctx.facilityName,userName:ctx.userName,canCreate:ctx.canCreate,canSubmit:ctx.canSubmit,canViewOnHand:ctx.canViewOnHand,timeZone:ctx.timeZone,barcodeType:ctx.preferences.barcode,
+    return {facilityName:ctx.facilityName,userName:ctx.userName,canCreate:ctx.canCreate,canLogAdjustment:ctx.canLogAdjustment,canSubmit:ctx.canSubmit,canViewOnHand:ctx.canViewOnHand,timeZone:ctx.timeZone,barcodeType:ctx.preferences.barcode,
       pageIndex,total:Number(result.cycleCountsCount),nextPage:(pageIndex+1)*20<Number(result.cycleCountsCount)?pageIndex+1:null,
       counts:rows(result.cycleCounts).filter(w=>COUNT_TYPES.includes(text(w.workEffortPurposeTypeId))).map(w=>({...summary(w),sessions:rows(w.sessions).length,
         mySessions:rows(w.sessions).filter(s=>text(s.uploadedByUserLogin)===ctx.username).length}))};

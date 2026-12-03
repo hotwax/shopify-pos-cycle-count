@@ -3,6 +3,7 @@ export const COUNT_PERMISSIONS = [
   "INV_COUNT_ADMIN",
   "INVCOUNT_APP_VIEW",
   "INV_COUNT_CREATE",
+  "INV_COUNT_VAR_LOG",
   "INV_COUNT_SUBMIT",
   "INV_CNT_VIEW_QOH",
   "INV_COUNT_PRE_START",
@@ -17,6 +18,7 @@ export function countCapabilities(permissionIds: Iterable<string>) {
   return {
     canAccess: admin || permissions.has("INVCOUNT_APP_VIEW"),
     canCreate: admin || permissions.has("INVCOUNT_APP_VIEW"),
+    canLogAdjustment: admin || permissions.has("INV_COUNT_VAR_LOG"),
     canPreview: admin || permissions.has("PREVIEW_COUNT_ITEM"),
     canRelease: admin || permissions.has("INV_COUNT_LOCK_RLS"),
     canPrestart: admin || permissions.has("INV_COUNT_PRE_START"),
